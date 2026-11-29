@@ -68,6 +68,19 @@ describe("tracker API", () => {
     });
   });
 
+  it("creates the entire tower with one RPC and preserves the subtask order", async () => {
+    const { client, fetch } = clientWithResponse("tower-id");
+    const titles = ["Основание", "Отделка"];
+    expect(await createTeamTask(client, {
+      city_id: "city-id", title: "Башня", description: "", size: "L",
+      due_on: "2030-01-01", assignee_ids: [], subtask_titles: titles,
+    })).toBe("tower-id");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(new URL(String(url)).pathname).toBe("/rest/v1/rpc/create_large_task");
+    expect(JSON.parse(String(init?.body)).p_subtask_titles).toEqual(titles);
+  });
+
   it("propagates permission failure without leaking SQL details into the UI", async () => {
     const { client } = clientWithResponse({
       code: "42501", message: "permission denied for table cities", details: "internal SQL detail", hint: null,
@@ -126,10 +139,21 @@ describe("city subscription", () => {
     expect(onStatus).toHaveBeenLastCalledWith("offline");
     statusCallback("SUBSCRIBED");
     expect(onChange).toHaveBeenCalledTimes(2);
-    stop();
+    vi.useFakeTimers();
+    try {
+      for (let child = 0; child < 17; child++) callbacks[0]!();
+      callbacks[1]!();
+      vi.runAllTimers();
+      expect(onChange).toHaveBeenCalledTimes(3);
+      callbacks[0]!();
+      stop();
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+    }
     callbacks[0]?.();
     statusCallback("CLOSED");
-    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenCalledTimes(3);
     expect(removeChannel).toHaveBeenCalledWith(channel);
     expect(onStatus).toHaveBeenLastCalledWith("live");
   });

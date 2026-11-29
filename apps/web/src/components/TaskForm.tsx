@@ -14,6 +14,7 @@ export function TaskForm({ cityId, data, onCreate, onCreated }: {
 }) {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [size, setSize] = useState<TaskDraft["size"]>("S");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
@@ -23,7 +24,9 @@ export function TaskForm({ cityId, data, onCreate, onCreated }: {
       city_id: cityId,
       title: String(fields.get("title") ?? "").trim(),
       description: String(fields.get("description") ?? "").trim(),
-      size: fields.get("size") === "M" ? "M" : "S",
+      ...(size === "L"
+        ? { size, subtask_titles: String(fields.get("subtasks") ?? "").split(/\r?\n/).map(title => title.trim()).filter(Boolean) }
+        : { size }),
       due_on: String(fields.get("due_on") ?? ""),
       assignee_ids: fields.getAll("assignee").map(String),
     };
@@ -34,6 +37,7 @@ export function TaskForm({ cityId, data, onCreate, onCreated }: {
     try {
       await onCreate(draft);
       form.reset();
+      setSize("S");
       if (form.isConnected && !form.closest("[hidden]")) onCreated();
     } catch (reason) {
       setError(errorMessage(reason));
@@ -45,8 +49,15 @@ export function TaskForm({ cityId, data, onCreate, onCreated }: {
     <fieldset className="form-grid" disabled={pending} aria-label="Параметры задачи">
       <label className="field-wide">Название задачи<input name="title" required placeholder="Например, нарисовать ларёк" /></label>
       <label className="field-wide">Описание<textarea name="description" rows={2} /></label>
-      <label>Размер<select name="size" defaultValue="S"><option value="S">S · Малый объект</option><option value="M">M · Дом</option></select></label>
+      <label>Размер<select name="size" value={size} onChange={event => setSize(event.target.value as TaskDraft["size"])}>
+        <option value="S">S · Малый объект</option><option value="M">M · Дом</option><option value="L">L · Башня</option>
+      </select></label>
       <label>Срок<input type="date" name="due_on" min="0100-01-01" max="9999-12-31" required /></label>
+      <label className="field-wide" hidden={size !== "L"}>Подзадачи
+        <textarea name="subtasks" rows={4} disabled={size !== "L"} required={size === "L"}
+          placeholder="Каждая подзадача с новой строки" aria-describedby="subtask-hint" />
+      </label>
+      {size === "L" && <p className="field-wide small" id="subtask-hint">Срок и исполнители общие. Каждый выполненный пункт добавляет этаж до 15. Дальше растёт счётчик подзадач.</p>}
       <fieldset className="field-wide check-list"><legend>Исполнители</legend>
         {data.members.filter((member) => member.role !== "guest").map((member) =>
           <label key={member.user_id}><input type="checkbox" name="assignee" value={member.user_id} />

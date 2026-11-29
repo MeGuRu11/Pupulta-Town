@@ -55,21 +55,26 @@ export function subscribeCityEvents(client: Client, cityId: string, onRefresh: (
   };
 }
 
+const buildings = {
+  S: { genitive: "киоска", built: "Киоск построен." },
+  M: { genitive: "дома", built: "Дом построен." },
+  L: { genitive: "башни", built: "Башня построена." },
+} satisfies Record<NonNullable<CityEvent["size"]>, { genitive: string; built: string }>;
+
 export function describeCityEvent(event: CityEvent): string {
   if (event.kind === "joined") return "Вступление в город.";
   const task = `Задача «${event.task_title}»`;
-  const building = event.size === "S" ? "киоска" : "дома";
+  const { genitive, built } = buildings[event.size ?? "M"];
   switch (event.kind) {
     case "foundation":
       return event.previous_stage === null
-        ? `${task} создана. Заложен фундамент ${building}.`
+        ? `${task} создана. Заложен фундамент ${genitive}.`
         : `${task} возвращена к выполнению. На участке снова фундамент.`;
     case "construction":
       return event.previous_stage === "complete"
-        ? `${task} снова в работе. Строительство ${building} возобновлено.`
-        : `${task} в работе. Идёт строительство ${building}.`;
+        ? `${task} снова в работе. Строительство ${genitive} возобновлено.`
+        : `${task} в работе. Идёт строительство ${genitive}.`;
     case "completed": {
-      const built = event.size === "S" ? "Киоск построен." : "Дом построен.";
       return `${task} закрыта. ${built}${event.repaired ? " Постройка восстановлена." : ""}`;
     }
   }

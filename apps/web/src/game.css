@@ -79,6 +79,13 @@ button.hud-stat:hover, .hud-account:hover, .hud-action:not(:disabled):not(.hud-a
 .game-window-body .task-card { padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; gap: 9px; }
 .game-window-body .task-top { align-items: flex-start; gap: 7px; }
 .game-window-body .task-card h4 { font-size: 16px; color: var(--ink); }
+.tower-subtasks { border-top: 1px solid var(--line); padding-top: 9px; }
+.tower-subtasks summary { cursor: pointer; font-weight: 650; }
+.tower-subtasks ol { padding-left: 22px; margin: 5px 0 0; }
+.tower-subtasks li { padding: 9px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.tower-subtasks li:last-child { border-bottom: 0; }
+.tower-subtasks .task-status { display: grid; grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center; gap: 8px; margin-top: 4px; max-width: none; }
 .game-window-body :is(.section-heading h3,.compact-form h2) { font-size: 16px; letter-spacing: -.015em; }
 .game-window-body .task-filters { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 8px; }
 .game-window-body .empty-state { background: #e9ede3; color: var(--muted); }

@@ -3,6 +3,7 @@ import type { SceneLot } from "./model.ts";
 
 export type TowerStage = SceneLot["stage"];
 export type TowerDecay = Extract<SceneLot["decay"], "none" | "dirt" | "graffiti" | "defect">;
+export const MAX_TOWER_FLOORS = 15;
 
 const floorHeight = 3;
 const facade = 4.45;
@@ -10,8 +11,10 @@ const sides = [0, 1, 2, 3] as const;
 
 export function makeTowerParts(stage: TowerStage, floors: number, decay: TowerDecay): Part[] {
   const parts: Part[] = [];
-  const count = Number.isFinite(floors) ? Math.max(1, Math.min(15, Math.floor(floors))) : 1;
-  const roofY = count * floorHeight;
+  const count = Number.isFinite(floors) ? Math.max(1, Math.min(MAX_TOWER_FLOORS, Math.floor(floors))) : 1;
+  const startingFrame = stage === "construction" && floors === 0;
+  const frameHeight = startingFrame ? floorHeight / 2 : floorHeight;
+  const roofY = count * frameHeight;
   const box = (position: Point, scale: Point, color: string) => parts.push({ position, scale, color });
   // Place an upright box in wall coordinates. Positive depth points out of the building.
   const onWall = (side: number, across: number, y: number, depth: number, scale: Point, color: string) => {
@@ -39,11 +42,11 @@ export function makeTowerParts(stage: TowerStage, floors: number, decay: TowerDe
     for (let level = 0; level < count; level++) {
       const base = level * floorHeight;
       for (const side of sides) {
-        onWall(side, 3.85, base + 1.5, 3.85, [0.65, 3, 0.65], "#bbac93");
-        onWall(side, -4.45, base + 1.5, 4.45, [0.22, 3, 0.22], "#965e3e");
+        onWall(side, 3.85, base + frameHeight / 2, 3.85, [0.65, frameHeight, 0.65], "#bbac93");
+        onWall(side, -4.45, base + frameHeight / 2, 4.45, [0.22, frameHeight, 0.22], "#965e3e");
         onWall(side, 0, base + 1.08, 4.45, [9.1, 0.17, 0.2], "#e3ad59");
       }
-      box([0, base + 2.84, 0], [9.2, 0.32, 9.2], "#b7ac97");
+      if (!startingFrame) box([0, base + 2.84, 0], [9.2, 0.32, 9.2], "#b7ac97");
     }
     for (const side of sides) {
       onWall(side, 0, roofY + 0.39, 4.30, [8.9, 0.8, 0.30], "#dc9b4c");

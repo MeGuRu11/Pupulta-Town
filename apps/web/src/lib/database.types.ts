@@ -299,8 +299,10 @@ export type Database = {
                     "description": string;
                     "due_on": string;
                     "id": string;
+                    "parent_id": string | null;
                     "size": Database["public"]['Enums']["task_size"];
                     "status": Database["public"]['Enums']["task_status"];
+                    "subtask_position": number | null;
                     "title": string;
                 };
                 ComputedFields: never;
@@ -310,8 +312,10 @@ export type Database = {
                     "description"?: string;
                     "due_on": string;
                     "id"?: string;
+                    "parent_id"?: string | null;
                     "size": Database["public"]['Enums']["task_size"];
                     "status"?: Database["public"]['Enums']["task_status"];
+                    "subtask_position"?: number | null;
                     "title": string;
                 };
                 Update: {
@@ -320,8 +324,10 @@ export type Database = {
                     "description"?: string;
                     "due_on"?: string;
                     "id"?: string;
+                    "parent_id"?: string | null;
                     "size"?: Database["public"]['Enums']["task_size"];
                     "status"?: Database["public"]['Enums']["task_status"];
+                    "subtask_position"?: number | null;
                     "title"?: string;
                 };
                 Relationships: [
@@ -335,6 +341,19 @@ export type Database = {
                         referencedColumns: [
                             "id"
                         ];
+                    },
+                    {
+                        foreignKeyName: "team_tasks_parent_fk";
+                        columns: [
+                            "city_id",
+                            "parent_id"
+                        ];
+                        isOneToOne: false;
+                        referencedRelation: "team_tasks";
+                        referencedColumns: [
+                            "city_id",
+                            "id"
+                        ];
                     }
                 ];
             };
@@ -346,6 +365,17 @@ export type Database = {
             "create_city": {
                 Args: {
                     "p_name": string;
+                };
+                Returns: string;
+            };
+            "create_large_task": {
+                Args: {
+                    "p_assignee_ids"?: (string)[];
+                    "p_city_id": string;
+                    "p_description"?: string;
+                    "p_due_on": string;
+                    "p_subtask_titles": (string)[];
+                    "p_title": string;
                 };
                 Returns: string;
             };

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { canChangeStatus, errorMessage, filterTasks, getTaskDecay } from "../tracker/model.ts";
+import { useMemo, useState } from "react";
+import { canChangeStatus, errorMessage, filterTasks, getTaskDecay, groupSubtasks } from "../tracker/model.ts";
 import type { CityData, CityMember, CityObject, TaskStatus, TeamTask } from "../tracker/types.ts";
 import { memberName } from "./TaskForm.tsx";
 import { statuses, statusNames, TaskStatusSelect } from "./TaskStatusSelect.tsx";
@@ -11,24 +11,31 @@ export const decayNames = { none: "", dirt: "Грязь", graffiti: "Графф�
 
 function displayDueOn(value: string) { return value.split("-").reverse().join("."); }
 
-function TaskCard({ task, data, member, nowMs, onStatus }: {
+function TaskCard({ task, subtasks, data, member, nowMs, onStatus }: {
   task: TeamTask; data: CityData; member: CityMember; nowMs: number;
+  subtasks: readonly TeamTask[];
   onStatus: (id: string, status: TaskStatus) => Promise<void>;
 }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const canEdit = canChangeStatus(member.role, member.user_id, task.id, data.assignments);
   const assigned = data.assignments.filter((item) => item.task_id === task.id)
     .map((item) => memberName(data, item.user_id));
   const object = data.objects.find((item) => item.task_id === task.id);
   const decay = getTaskDecay(task, nowMs);
-  async function change(value: TaskStatus) {
-    if (pending || !canEdit) return;
+  async function change(id: string, value: TaskStatus) {
+    if (pending) return;
     setPending(true);
     setError("");
-    try { await onStatus(task.id, value); }
+    try { await onStatus(id, value); }
     catch (reason) { setError(errorMessage(reason)); }
     finally { setPending(false); }
+  }
+  function statusControl(item: TeamTask) {
+    if (item.size === "L" || !canChangeStatus(member.role, member.user_id, item.id, data.assignments)) {
+      return <span className="task-status">{statusNames[item.status]}</span>;
+    }
+    return <TaskStatusSelect title={item.title} status={item.status} disabled={pending}
+      onChange={value => { void change(item.id, value); }} />;
   }
   return <article className="task-card" aria-label={task.title}>
     <div className="task-top"><h4>{task.title}</h4>
@@ -40,8 +47,11 @@ function TaskCard({ task, data, member, nowMs, onStatus }: {
       <span>{assigned.length ? assigned.join(", ") : "Без исполнителя"}</span>
       {decay !== "none" && <span className="decay-pill">Просрочена · {decayNames[decay]}</span>}
     </div>
-    {canEdit ? <TaskStatusSelect title={task.title} status={task.status} disabled={pending}
-      onChange={value => { void change(value); }} /> : <span className="task-status">{statusNames[task.status]}</span>}
+    {statusControl(task)}
+    {task.size === "L" && <details className="tower-subtasks">
+      <summary>Подзадачи · {subtasks.filter(child => child.status === "done").length} из {subtasks.length}</summary>
+      <ol>{subtasks.map(child => <li key={child.id}><strong>{child.title}</strong>{statusControl(child)}</li>)}</ol>
+    </details>}
     {error && <p className="notice notice-error" role="alert">{error}</p>}
   </article>;
 }
@@ -51,6 +61,7 @@ export function TaskList({ data, member, nowMs, status, onFilter, onStatus }: {
   data: CityData; member: CityMember; nowMs: number; onStatus: (id: string, status: TaskStatus) => Promise<void>;
 }) {
   const [scope, setScope] = useState<"mine" | "all">("all");
+  const subtasks = useMemo(() => groupSubtasks(data.tasks), [data.tasks]);
   const tasks = filterTasks(data.tasks, data.assignments, member.user_id, scope, status);
   return <section className="task-section" aria-labelledby="task-list-title">
     <div className="section-heading"><h3 id="task-list-title">Задачи города</h3><span className="count-pill">{tasks.length}</span></div>
@@ -64,7 +75,8 @@ export function TaskList({ data, member, nowMs, status, onFilter, onStatus }: {
       </select></label>
     </div>
     <div className="task-list">
-      {tasks.map((task) => <TaskCard key={task.id} task={task} data={data} member={member} nowMs={nowMs} onStatus={onStatus} />)}
+      {tasks.map((task) => <TaskCard key={task.id} task={task} subtasks={subtasks.get(task.id) ?? []}
+        data={data} member={member} nowMs={nowMs} onStatus={onStatus} />)}
       {!tasks.length && <p className="empty-state">{data.tasks.length ? "Нет задач с выбранными фильтрами." : "В городе пока нет задач."}</p>}
     </div>
   </section>;

@@ -79,6 +79,12 @@ describe("city event history", () => {
 });
 
 describe("event descriptions", () => {
+  it("names the tower at each stage of a large task", () => {
+    expect(describeCityEvent(event(1, { size: "L" }))).toContain("фундамент башни");
+    expect(describeCityEvent(event(1, { size: "L", kind: "construction", previous_stage: "complete" })))
+      .toContain("Строительство башни возобновлено.");
+    expect(describeCityEvent(event(1, { size: "L", kind: "completed" }))).toContain("Башня построена.");
+  });
   it("reports joining and new building stages without assuming the actor's gender", () => {
     expect(describeCityEvent(event(1, { kind: "joined", task_title: null, size: null }))).toBe("Вступление в город.");
     expect(describeCityEvent(event(1))).toBe("Задача «Почта» создана. Заложен фундамент дома.");

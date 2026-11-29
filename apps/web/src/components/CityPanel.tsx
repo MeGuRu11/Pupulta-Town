@@ -134,7 +134,7 @@ export function CityPanel({ client, city, userId, panel, citiesMenu, accountMenu
           onClick={event => open("members", event.currentTarget)}><HudIcon name="members" /><strong>{data.members.length}</strong><span>Участники</span></button>
         <button type="button" className="hud-stat" data-panel="tasks" aria-label="Завершённые задачи" aria-haspopup="dialog"
           onClick={event => { opener.current = event.currentTarget; setTaskFilter("done"); navigate("tasks"); }}>
-          <HudIcon name="check" /><strong>{data.tasks.filter(task => task.status === "done").length}</strong><span>Завершено</span></button>
+          <HudIcon name="check" /><strong>{data.tasks.filter(task => !task.parent_id && task.status === "done").length}</strong><span>Завершено</span></button>
         <div className="hud-stat"><HudIcon name="clock" /><strong>{cityTime.format(nowMs)}</strong><span>МСК</span></div>
       </div>}
       <button type="button" className="hud-account" data-panel="account" aria-label="Аккаунт" aria-haspopup="dialog"

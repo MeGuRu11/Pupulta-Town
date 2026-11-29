@@ -3,6 +3,7 @@ import { CanvasTexture, SRGBColorSpace } from "three";
 import type { DecayStage } from "@pupulta/shared";
 import { plotDimensions, type SceneLot } from "./model.ts";
 import { Scenery, type Part } from "./Scenery.tsx";
+import { makeTowerParts } from "./towerParts.ts";
 
 type Warning = Exclude<DecayStage, "none">;
 const warnings: Record<Warning, { color: string; icon: string }> = {
@@ -45,15 +46,33 @@ export function makeBuildings(lots: SceneLot[], origin: { x: number; z: number }
   const boxes: Part[] = [],
     roofs: Part[] = [];
   const badges: { id: string; stage: Warning; x: number; y: number; z: number }[] = [];
+  let maxHeight = 7;
   for (const lot of lots) {
-    const { setback, entranceWidth } = plotDimensions[lot.size];
-    const w = lot.width - 2 * setback,
-      d = lot.depth - 2 * setback,
-      small = lot.size === "S";
     const x = lot.x - origin.x,
       z = lot.z - origin.z;
     const sin = Math.sin(lot.rotation),
       cos = Math.cos(lot.rotation);
+    if (lot.size === "L") {
+      const overlay = lot.decay === "repair" || lot.decay === "fire" ? "none" : lot.decay;
+      const modules = makeTowerParts(lot.stage, lot.floorCount, overlay);
+      let top = 0;
+      for (const part of modules) {
+        const [dx, y, dz] = part.position;
+        boxes.push({ ...part, position: [x + dx * cos + dz * sin, y, z - dx * sin + dz * cos],
+          yaw: lot.rotation + (part.yaw ?? 0) });
+        top = Math.max(top, y + part.scale[1] / 2);
+      }
+      if (lot.decay !== "none") {
+        badges.push({ id: lot.id, stage: lot.decay, x, y: top + 1.45, z });
+        top += 2.65; // Include the sprite's upper edge in the overview.
+      }
+      maxHeight = Math.max(maxHeight, top);
+      continue;
+    }
+    const { setback, entranceWidth } = plotDimensions[lot.size];
+    const w = lot.width - 2 * setback,
+      d = lot.depth - 2 * setback,
+      small = lot.size === "S";
     const add = (
       dx: number,
       y: number,
@@ -137,7 +156,7 @@ export function makeBuildings(lots: SceneLot[], origin: { x: number; z: number }
     }
     if (lot.decay !== "none") badges.push({ id: lot.id, stage: lot.decay, x, y: top + 1.45, z });
   }
-  return { boxes, roofs, badges };
+  return { boxes, roofs, badges, maxHeight };
 }
 
 function WarningBadges({ badges }: { badges: ReturnType<typeof makeBuildings>["badges"] }) {
@@ -166,8 +185,7 @@ function WarningBadges({ badges }: { badges: ReturnType<typeof makeBuildings>["b
   );
 }
 
-export function Buildings({ lots, origin }: { lots: SceneLot[]; origin: { x: number; z: number } }) {
-  const parts = useMemo(() => makeBuildings(lots, origin), [lots, origin]);
+export function Buildings({ parts }: { parts: ReturnType<typeof makeBuildings> }) {
   return (
     <>
       <Scenery parts={parts.boxes} />

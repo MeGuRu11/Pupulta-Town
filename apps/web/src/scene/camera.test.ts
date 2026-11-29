@@ -3,6 +3,18 @@ import { OrthographicCamera, Vector3 } from "three";
 import { advanceCameraTurn, DEFAULT_ZOOM, frameCityCamera, limitZoom, MAX_ZOOM, MIN_ZOOM } from "./camera.ts";
 
 describe("full-screen city camera", () => {
+  it("keeps a tall tower and its ground plot inside the first city block overview on every side", () => {
+    const camera = new OrthographicCamera();
+    for (const turn of [0, 1, 2, 3]) {
+      frameCityCamera(camera, 1280, 720, 40, turn, DEFAULT_ZOOM, 50);
+      for (const x of [8, 20]) for (const z of [8, 20]) for (const y of [0, 50]) {
+        const py = (1 - new Vector3(x, y, z).project(camera).y) * 360;
+        expect(py).toBeGreaterThan(80);
+        expect(py).toBeLessThan(640);
+      }
+    }
+  });
+
   it("keeps the whole board between the upper and lower HUD in overview", () => {
     for (const [width, height] of [[1280, 900], [390, 844], [844, 390]] as const) {
       for (const turn of [0, 1, 2, 3]) {

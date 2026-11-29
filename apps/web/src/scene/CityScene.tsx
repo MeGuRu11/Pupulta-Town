@@ -48,6 +48,7 @@ export function SceneIndex({ data, nowMs }: { data: CityData; nowMs: number }) {
       <summary>Постройки на карте ({lots.length})</summary>
       {lots.length ? <ul aria-label="Объекты на карте">
         {lots.map(lot => <li key={lot.id}>{lot.title} · {lot.size} · {stageNames[lot.stage]}
+          {lot.size === "L" && <> · Этажей: {lot.floorCount} · Подзадачи: {lot.completedSubtasks} из {lot.totalSubtasks}</>}
           {lot.decay !== "none" && <> · {decayNames[lot.decay]}</>}</li>)}
       </ul> : <p>Здесь появятся постройки командных задач.</p>}
     </details>

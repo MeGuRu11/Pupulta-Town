@@ -4,7 +4,7 @@ import { Color, InstancedMesh, Object3D, OrthographicCamera } from "three";
 import { simulate } from "@pupulta/sim";
 import { sceneOrigin, type SceneLot } from "./model.ts";
 import { BLOCK_PERIOD, STREET_WIDTH, Terrain } from "./Terrain.tsx";
-import { Buildings } from "./Buildings.tsx";
+import { Buildings, makeBuildings } from "./Buildings.tsx";
 import { makeLotBoundaries } from "./lotBoundaries.ts";
 import { boundaryParts } from "./boundaryParts.ts";
 import { Scenery } from "./Scenery.tsx";
@@ -13,12 +13,13 @@ import { Outskirts } from "./Outskirts.tsx";
 
 interface CameraRigProps {
   span: number;
+  maxHeight: number;
   rotation: number;
   zoom: number;
   onRotationSettled?: ((rotation: number) => void) | undefined;
 }
 
-function CameraRig({ span, rotation, zoom, onRotationSettled }: CameraRigProps) {
+function CameraRig({ span, maxHeight, rotation, zoom, onRotationSettled }: CameraRigProps) {
   const { camera, size, invalidate } = useThree();
   const motion = useRef({ rotation, velocity: 0 });
   const lastFrame = useRef(0);
@@ -35,9 +36,9 @@ function CameraRig({ span, rotation, zoom, onRotationSettled }: CameraRigProps) 
       motion.current = { rotation, velocity: 0 };
       onRotationSettled?.(rotation);
     }
-    frameCityCamera(camera, size.width, size.height, span, motion.current.rotation, zoom);
+    frameCityCamera(camera, size.width, size.height, span, motion.current.rotation, zoom, maxHeight);
     invalidate();
-  }, [camera, size.width, size.height, span, rotation, zoom, invalidate, preference, onRotationSettled]);
+  }, [camera, size.width, size.height, span, maxHeight, rotation, zoom, invalidate, preference, onRotationSettled]);
   useFrame(() => {
     if (!(camera instanceof OrthographicCamera) || !size.width || !size.height) return;
     if (motion.current.rotation === rotation && motion.current.velocity === 0) return;
@@ -45,7 +46,7 @@ function CameraRig({ span, rotation, zoom, onRotationSettled }: CameraRigProps) 
     motion.current = preference.matches ? { rotation, velocity: 0 } :
       advanceCameraTurn(motion.current, rotation, (time - lastFrame.current) / 1000);
     lastFrame.current = time;
-    frameCityCamera(camera, size.width, size.height, span, motion.current.rotation, zoom);
+    frameCityCamera(camera, size.width, size.height, span, motion.current.rotation, zoom, maxHeight);
     if (motion.current.rotation !== rotation || motion.current.velocity !== 0) invalidate();
     else onRotationSettled?.(rotation);
   });
@@ -108,23 +109,24 @@ function Residents({ seed, blocks, nowMs, fixedTime }: ResidentsProps) {
   );
 }
 
-interface WorldProps extends ResidentsProps, Omit<CameraRigProps, "span"> {
+interface WorldProps extends ResidentsProps, Omit<CameraRigProps, "span" | "maxHeight"> {
   lots: SceneLot[];
   children?: ReactNode;
 }
 export default function World({ lots, blocks, seed, nowMs, fixedTime, rotation, zoom, onRotationSettled, children }: WorldProps) {
   const origin = useMemo(() => sceneOrigin(lots), [lots]);
   const boundaries = useMemo(() => boundaryParts(makeLotBoundaries(lots), origin), [lots, origin]);
+  const buildings = useMemo(() => makeBuildings(lots, origin), [lots, origin]);
   const span = blocks * BLOCK_PERIOD + STREET_WIDTH;
   return (
     <>
       <color attach="background" args={["#151c1b"]} />
       <hemisphereLight args={["#f6eacb", "#9c9592", 1.35]} />
       <directionalLight position={[-20, 44, 18]} intensity={2.1} color="#ffe6b5" />
-      <CameraRig span={span} rotation={rotation} zoom={zoom} onRotationSettled={onRotationSettled} />
+      <CameraRig span={span} rotation={rotation} zoom={zoom} maxHeight={buildings.maxHeight} onRotationSettled={onRotationSettled} />
       <Outskirts span={span} seed={seed} />
       <Terrain blocks={blocks} seed={seed} />
-      <Buildings lots={lots} origin={origin} />
+      <Buildings parts={buildings} />
       <Scenery parts={boundaries} />
       {children}
       <Residents seed={seed} blocks={blocks} nowMs={nowMs} fixedTime={fixedTime} />
