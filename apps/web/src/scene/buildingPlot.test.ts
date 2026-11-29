@@ -1,14 +1,40 @@
 import { describe, expect, it } from "vitest";
 import { makeBuildings } from "./Buildings.tsx";
+import { makeTowerParts } from "./towerParts.ts";
 import type { SceneLot } from "./model.ts";
 import type { Part } from "./Scenery.tsx";
 
 const origin = { x: -32, z: 64 };
-function lot(size: SceneLot["size"], stage: SceneLot["stage"], rotation: number): SceneLot {
+function lot(size: "S" | "M", stage: SceneLot["stage"], rotation: number): SceneLot {
   const side = size === "S" ? 2 : 8;
   return { id: "lot", taskId: "task", title: "", decay: "none", x: -20, z: 76,
     size, stage, rotation, width: side, depth: side };
 }
+
+describe("tower in a team city", () => {
+  for (const decay of ["graffiti", "repair", "fire"] as const) {
+    it(`places and rotates the prototype modules and the ${decay} signal at the actual tower`, () => {
+      const tower: SceneLot = { ...lot("M", "construction", Math.PI / 2), size: "L", width: 12, depth: 12,
+        floorCount: 8, completedSubtasks: 8, totalSubtasks: 12, decay };
+      const { boxes, roofs, badges } = makeBuildings([tower], origin);
+      const local = makeTowerParts("construction", 8, decay === "graffiti" ? "graffiti" : "none");
+      expect(boxes).toHaveLength(local.length);
+      expect(roofs).toHaveLength(0);
+      for (const [i, part] of local.entries()) {
+        const placed = boxes[i]!;
+        expect(placed.position[0]).toBeCloseTo(tower.x - origin.x + part.position[2]);
+        expect(placed.position[2]).toBeCloseTo(tower.z - origin.z - part.position[0]);
+        expect(placed.position[1]).toBe(part.position[1]);
+        expect(placed.scale).toEqual(part.scale);
+        expect(placed.color).toBe(part.color);
+        expect(placed.yaw).toBeCloseTo(Math.PI / 2 + (part.yaw ?? 0));
+      }
+      expect(badges).toHaveLength(1);
+      expect(badges[0]).toMatchObject({ stage: decay, x: 12, z: 12 });
+      expect(badges[0]!.y).toBeGreaterThan(8 * 3);
+    });
+  }
+});
 
 function worldBounds(part: Part) {
   const cos = Math.abs(Math.cos(part.yaw ?? 0)), sin = Math.abs(Math.sin(part.yaw ?? 0));

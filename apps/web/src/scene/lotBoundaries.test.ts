@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeLotBoundaries } from "./lotBoundaries.ts";
 import type { SceneLot } from "./model.ts";
 
-function lot(x: number, z: number, size: SceneLot["size"] = "M", rotation = 0): SceneLot {
+function lot(x: number, z: number, size: "S" | "M" = "M", rotation = 0): SceneLot {
   const id = `${x},${z}`;
   const side = size === "M" ? 8 : 2;
   return { id, taskId: id, title: id, size, stage: "complete", decay: "none",
@@ -64,6 +64,21 @@ describe("shared parcel boundaries", () => {
     for (const stage of ["construction", "complete"] as const)
       expect(makeLotBoundaries([house, { ...kiosk, stage }])[0]?.openings)
         .toEqual([{ start: 8.5, end: 9.5 }]);
+  });
+
+  it("keeps the full tower entrance clear where a house adjoins the rotated facade", () => {
+    const tower: SceneLot = { ...lot(14, 14), size: "L", rotation: Math.PI / 2,
+      width: 12, depth: 12, floorCount: 4, completedSubtasks: 4, totalSubtasks: 4 };
+    const neighbour = lot(24, 14);
+    for (const stage of ["construction", "complete"] as const) {
+      const edges = makeLotBoundaries([{ ...tower, stage }, neighbour]);
+      expect(edges).toHaveLength(1);
+      const edge = edges[0]!;
+      expect(edge).toMatchObject({ axis: "z", fixed: 20, start: 10, end: 18,
+        kind: stage === "complete" ? "hedge" : "works" });
+      expect(edge.openings).toHaveLength(1);
+      expect(edge.openings[0]!.end - edge.openings[0]!.start).toBeCloseTo(2.65);
+    }
   });
 
   it("keeps the house entrance clear across two adjoining short boundary segments", () => {

@@ -7,7 +7,7 @@ const now = Date.parse("2026-11-23T09:00:00Z");
 function task(overrides: Partial<TeamTask> = {}): TeamTask {
   return {
     id: "task", city_id: "city", title: "Почта", description: "", due_on: "2026-11-16",
-    size: "S", status: "todo", closed_at: null, ...overrides,
+    size: "S", status: "todo", closed_at: null, parent_id: null, subtask_position: null, ...overrides,
   };
 }
 
@@ -24,6 +24,17 @@ function lots(objects: CityObject[], tasks: TeamTask[], time = now) {
 }
 
 describe("city objects shown on the scene", () => {
+  it("shows one large plot and tracks its real subtask count beyond fifteen", () => {
+    const children = Array.from({ length: 17 }, (_, i) => task({
+      id: `child-${i}`, parent_id: "task", subtask_position: i + 1, status: i === 16 ? "todo" : "done",
+    }));
+    const scene = lots([object({ size: "L", stage: "construction", cell_x: -12, cell_z: 20, rotation: 90 })],
+      [task({ size: "L" }), ...children, task({ id: "another", parent_id: "other-tower", status: "done" })]);
+    expect(scene).toHaveLength(1);
+    expect(scene[0]).toMatchObject({ size: "L", stage: "construction", floorCount: 15,
+      completedSubtasks: 16, totalSubtasks: 17, x: -18, z: 46, width: 12, depth: 12, rotation: Math.PI / 2 });
+  });
+
   it("places the S foundation at the centre of the allocated cell", () => {
     expect(lots([object()], [task()])).toEqual([{
       id: "lot", taskId: "task", title: "Почта", size: "S", stage: "foundation", decay: "defect",

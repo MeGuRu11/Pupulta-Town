@@ -63,14 +63,17 @@ export async function joinCity(client: Client, token: string): Promise<string> {
 }
 
 export async function createTeamTask(client: Client, draft: TaskDraft): Promise<string> {
-  return requireData(await client.rpc("create_team_task", {
+  const common = {
     p_city_id: draft.city_id,
     p_title: draft.title,
     p_description: draft.description,
-    p_size: draft.size,
     p_due_on: draft.due_on,
     p_assignee_ids: draft.assignee_ids,
-  }));
+  };
+  if (draft.size === "L") {
+    return requireData(await client.rpc("create_large_task", { ...common, p_subtask_titles: draft.subtask_titles }));
+  }
+  return requireData(await client.rpc("create_team_task", { ...common, p_size: draft.size }));
 }
 
 export async function setTaskStatus(client: Client, taskId: string, status: TaskStatus): Promise<void> {
@@ -87,8 +90,16 @@ export function subscribeCity(
   onStatus: (status: ConnectionStatus) => void,
 ): () => void {
   let active = true;
+  let batch: ReturnType<typeof setTimeout> | undefined;
   onStatus("connecting");
-  const changed = () => { if (active) onChange(); };
+  // One committed tower arrives as a stream of parent, child and building rows.
+  const changed = () => {
+    if (!active || batch !== undefined) return;
+    batch = setTimeout(() => {
+      batch = undefined;
+      onChange();
+    }, 50);
+  };
   const channel = client.channel(`city:${cityId}:${++nextSubscriptionId}`)
     .on("postgres_changes", {
       event: "*", schema: "public", table: "team_tasks", filter: `city_id=eq.${cityId}`,
@@ -108,6 +119,7 @@ export function subscribeCity(
     });
   return () => {
     active = false;
+    clearTimeout(batch);
     void client.removeChannel(channel);
   };
 }

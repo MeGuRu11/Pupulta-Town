@@ -4,7 +4,10 @@ import type { TaskAssignee, TaskDraft, TaskStatus, TeamTask } from "./types.ts";
 
 export function validateTaskDraft(draft: TaskDraft): string | null {
   if (!draft.title.trim()) return "Введите название задачи.";
-  if (draft.size !== "S" && draft.size !== "M") return "Выберите размер S или M.";
+  if (draft.size !== "S" && draft.size !== "M" && draft.size !== "L") return "Выберите размер S, M или L.";
+  if (draft.size === "L" && (!draft.subtask_titles?.length || draft.subtask_titles.some(title => !title.trim()))) {
+    return "Для башни введите названия подзадач, каждое с новой строки.";
+  }
   if (!isCalendarDate(draft.due_on) || draft.due_on < "0100-01-01") {
     return "Укажите действительную дату от 01.01.0100 до 31.12.9999.";
   }
@@ -41,6 +44,18 @@ export function canChangeStatus(
   ));
 }
 
+export function groupSubtasks(tasks: readonly TeamTask[]): Map<string, TeamTask[]> {
+  const groups = new Map<string, TeamTask[]>();
+  for (const task of tasks) {
+    if (!task.parent_id) continue;
+    const siblings = groups.get(task.parent_id);
+    if (siblings) siblings.push(task);
+    else groups.set(task.parent_id, [task]);
+  }
+  for (const siblings of groups.values()) siblings.sort((a, b) => (a.subtask_position ?? 0) - (b.subtask_position ?? 0));
+  return groups;
+}
+
 export function filterTasks(
   tasks: readonly TeamTask[],
   assignments: readonly TaskAssignee[],
@@ -51,7 +66,7 @@ export function filterTasks(
   const assigned = scope === "mine"
     ? new Set(assignments.filter((entry) => entry.user_id === userId).map((entry) => entry.task_id))
     : null;
-  return tasks.filter((task) => (status === "all" || task.status === status) && (!assigned || assigned.has(task.id)));
+  return tasks.filter((task) => !task.parent_id && (status === "all" || task.status === status) && (!assigned || assigned.has(task.id)));
 }
 
 export function getTaskDecay(task: TeamTask, nowMs: number): DecayStage {

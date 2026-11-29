@@ -27,6 +27,16 @@ describe("modular tower", () => {
     expect(top(base)).toBeLessThan(3);
   });
 
+  it("starts with an open frame and gains the first raised slab on the first completed subtask", () => {
+    const started = makeTowerParts("construction", 0, "none");
+    const firstFloor = makeTowerParts("construction", 1, "none");
+    const isRaisedSlab = (p: Part) => p.position[1] > 1 && p.scale[0] > 8 && p.scale[2] > 8;
+    expect(started.some(isRaisedSlab)).toBe(false);
+    expect(firstFloor.some(isRaisedSlab)).toBe(true);
+    expect(top(started)).toBeGreaterThan(top(makeTowerParts("foundation", 0, "none")));
+    expect(top(started)).toBeLessThan(top(firstFloor));
+  });
+
   it.each(["construction", "complete"] as const)("stacks %s modules every three metres", stage => {
     const first = top(makeTowerParts(stage, 1, "none"));
     for (const count of [2, 8, 15]) {

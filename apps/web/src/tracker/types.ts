@@ -19,13 +19,12 @@ export interface CityData {
   profiles: Profile[];
 }
 
-export interface TaskDraft {
+export type TaskDraft = {
   city_id: string;
   title: string;
   description: string;
-  size: "S" | "M";
   due_on: string;
   assignee_ids: string[];
-}
+} & ({ size: "S" | "M" } | { size: "L"; subtask_titles: string[] });
 
 export type ConnectionStatus = "connecting" | "live" | "offline";

@@ -4,6 +4,7 @@ import {
   canManageTasks,
   errorMessage,
   filterTasks,
+  groupSubtasks,
   getTaskDecay,
   parseInviteToken,
   validateTaskDraft,
@@ -21,6 +22,8 @@ const draft: TaskDraft = {
 
 const makeTask = (id: string, status: TeamTask["status"] = "todo"): TeamTask => ({
   id,
+  parent_id: null,
+  subtask_position: null,
   city_id: "city-a",
   title: id,
   description: "",
@@ -74,9 +77,25 @@ describe("task form validation", () => {
   });
 
   it("rejects unsupported task sizes even when supplied outside TypeScript", () => {
-    const unsupported = { ...draft, size: "L" } as unknown as TaskDraft;
+    const unsupported = { ...draft, size: "XL" } as unknown as TaskDraft;
     expect(validateTaskDraft(unsupported)).not.toBeNull();
   });
+
+  it("requires at least one named subtask for L and accepts more than fifteen", () => {
+    const large = { ...draft, size: "L" as const, subtask_titles: [] };
+    expect(validateTaskDraft(large)).not.toBeNull();
+    expect(validateTaskDraft({ ...large, subtask_titles: ["  "] })).not.toBeNull();
+    expect(validateTaskDraft({ ...large, subtask_titles: Array.from({ length: 16 }, (_, i) => String(i + 1)) })).toBeNull();
+  });
+});
+
+it("groups subtasks in input order and counts only parent tasks in the list", () => {
+  const tower = { ...makeTask("tower"), size: "L" as const };
+  const second = { ...makeTask("a"), parent_id: tower.id, subtask_position: 2 };
+  const first = { ...makeTask("z"), parent_id: tower.id, subtask_position: 1 };
+  const tasks = [second, tower, first];
+  expect(groupSubtasks(tasks).get(tower.id)).toEqual([first, second]);
+  expect(filterTasks(tasks, [], "leader", "all", "all")).toEqual([tower]);
 });
 
 describe("actions for city roles", () => {

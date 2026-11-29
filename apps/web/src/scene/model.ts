@@ -1,12 +1,12 @@
 import { CELL_SIZE_M, DECAY_DAY_UTC_OFFSET_MINUTES, footprint, GRID_PERIOD_CELLS, type DecayStage } from "@pupulta/shared";
-import { getTaskDecay } from "../tracker/model.ts";
+import { getTaskDecay, groupSubtasks } from "../tracker/model.ts";
 import type { CityData, CityObject, TeamTask } from "../tracker/types.ts";
+import { MAX_TOWER_FLOORS } from "./towerParts.ts";
 
-export interface SceneLot {
+interface Plot {
   id: string;
   taskId: string;
   title: string;
-  size: "S" | "M";
   stage: CityObject["stage"];
   decay: DecayStage;
   /** Footprint centre and side lengths in world metres. */
@@ -18,10 +18,16 @@ export interface SceneLot {
   rotation: number;
 }
 
+export type SceneLot = Plot & (
+  | { size: "S" | "M" }
+  | { size: "L"; floorCount: number; completedSubtasks: number; totalSubtasks: number }
+);
+
 /** Wall-to-lot reserve and clear entrance width, both in metres. */
 export const plotDimensions = {
   S: { setback: 0.3, entranceWidth: 1 },
   M: { setback: 1.2, entranceWidth: 1.2 },
+  L: { entranceWidth: 2.65 },
 } as const;
 
 const dayMs = 24 * 60 * 60 * 1000;
@@ -40,21 +46,30 @@ export function sceneDecayTime(tasks: readonly TeamTask[], nowMs: number): numbe
 
 export function makeSceneLots(data: CityData, nowMs: number): SceneLot[] {
   const tasks = new Map(data.tasks.map(task => [task.id, task]));
+  const subtasks = groupSubtasks(data.tasks);
   const lots: SceneLot[] = [];
   for (const object of data.objects) {
     const task = tasks.get(object.task_id);
     // Independent table reads can straddle a transaction. A later refresh joins the pair.
-    if (!task || task.city_id !== object.city_id || object.size === "L") continue;
+    if (!task || task.city_id !== object.city_id || task.parent_id) continue;
     const cells = footprint(object.size);
     const width = cells.width * CELL_SIZE_M;
     const depth = cells.depth * CELL_SIZE_M;
-    lots.push({
-      id: object.id, taskId: task.id, title: task.title, size: object.size,
+    const plot = {
+      id: object.id, taskId: task.id, title: task.title,
       stage: object.stage, decay: getTaskDecay(task, nowMs),
       x: object.cell_x * CELL_SIZE_M + width / 2,
       z: object.cell_z * CELL_SIZE_M + depth / 2,
       width, depth, rotation: object.rotation * Math.PI / 180,
-    });
+    };
+    if (object.size === "L") {
+      const children = subtasks.get(task.id) ?? [];
+      const completedSubtasks = children.filter(child => child.status === "done").length;
+      lots.push({ ...plot, size: "L", completedSubtasks, totalSubtasks: children.length,
+        floorCount: Math.min(MAX_TOWER_FLOORS, completedSubtasks) });
+    } else {
+      lots.push({ ...plot, size: object.size });
+    }
   }
   return lots;
 }
